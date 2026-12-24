@@ -3,11 +3,13 @@ session_start();
 require "includes/database_connect.php";
 
 $user_id = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : NULL;
-$city_name = $_GET["city"];if ($city_name == 'Bengaluru') {
+$city_name = isset($_GET["city"]) ? $_GET["city"] : '';
+if ($city_name == 'Bengaluru') {
     $city_name = 'Bangalore';
 }
 
-$sql_1 = "SELECT * FROM cities WHERE name = '$city_name'";
+$safe_city = mysqli_real_escape_string($conn, $city_name);
+$sql_1 = "SELECT * FROM cities WHERE name = '$safe_city'";
 $result_1 = mysqli_query($conn, $sql_1);
 if (!$result_1) {
     echo "Something went wrong!";
@@ -18,18 +20,42 @@ if (!$city) {
     echo "Sorry! We do not have any PG listed in this city.";
     return;
 }
-$city_id = $city['id'];
+$city_id = (int) $city['id'];
+$city_name = $city['name'];
 
-
-$sql_2 = "SELECT * FROM properties WHERE city_id = $city_id";$gender = isset($_GET['gender']) ? $_GET['gender'] : '';
-if (in_array($gender, ['male', 'female', 'unisex'])) {
-    $sql_2 .= " AND gender = '$gender'";
+// filters: sirf allowed values hi query mein jaati hain
+$gender = isset($_GET['gender']) ? $_GET['gender'] : '';
+if (!in_array($gender, ['male', 'female', 'unisex'])) {
+    $gender = '';
 }
 $sort = isset($_GET['sort']) ? $_GET['sort'] : '';
+if (!in_array($sort, ['high', 'low'])) {
+    $sort = '';
+}
+$budget = isset($_GET['budget']) ? (int) $_GET['budget'] : 0;
+if ($budget < 0) {
+    $budget = 0;
+}
+
+$sql_2 = "SELECT * FROM properties WHERE city_id = $city_id";
+if ($gender != '') {
+    $sql_2 .= " AND gender = '$gender'";
+}
+if ($budget > 0) {
+    $sql_2 .= " AND rent <= $budget";
+}
 if ($sort == 'high') {
     $sql_2 .= " ORDER BY rent DESC";
 } elseif ($sort == 'low') {
     $sql_2 .= " ORDER BY rent ASC";
+}
+
+// current filters ke saath link banata hai
+function filter_link($changes)
+{
+    global $city_name, $gender, $sort, $budget;
+    $params = array_merge(['city' => $city_name, 'gender' => $gender, 'sort' => $sort, 'budget' => $budget ?: ''], $changes);
+    return htmlspecialchars('property_list.php?' . http_build_query($params));
 }
 $result_2 = mysqli_query($conn, $sql_2);
 if (!$result_2) {
@@ -86,15 +112,32 @@ $interested_users_properties = mysqli_fetch_all($result_3, MYSQLI_ASSOC);
                 <img src="img/filter.png" alt="filter" />
                 <span>Filter</span>
             </div>
-<div class="col-auto" style="cursor:pointer" onclick="location.href='property_list.php?city=<?= $city_name ?>&sort=high&gender=<?= $gender ?>'">
-    <img src="img/desc.png" alt="sort-desc" />
-    <span>Highest rent first</span>
-</div>
-<div class="col-auto" style="cursor:pointer" onclick="location.href='property_list.php?city=<?= $city_name ?>&sort=low&gender=<?= $gender ?>'">
-    <img src="img/asc.png" alt="sort-asc" />
-    <span>Lowest rent first</span>
-</div>
+<div class="col-auto">
+                <a class="filter-link text-reset" data-key="sort" data-value="high" href="<?= filter_link(['sort' => 'high']) ?>">
+                    <img src="img/desc.png" alt="sort-desc" />
+                    <span>Highest rent first</span>
+                </a>
+            </div>
+            <div class="col-auto">
+                <a class="filter-link text-reset" data-key="sort" data-value="low" href="<?= filter_link(['sort' => 'low']) ?>">
+                    <img src="img/asc.png" alt="sort-asc" />
+                    <span>Lowest rent first</span>
+                </a>
+            </div>
         </div>
+
+        <div id="loading" class="text-center my-3" style="display:none">
+            <div class="spinner-border text-primary" role="status"></div>
+            <div>Loading...</div>
+        </div>
+
+        <div id="property-results">
+        <p class="text-muted my-2">
+            <?= count($properties) ?> PG found
+            <?= $gender ? ' | ' . ucfirst($gender) : '' ?>
+            <?= $budget ? ' | Budget up to ₹' . number_format($budget) : '' ?>
+            <?= $sort ? ($sort == 'high' ? ' | Highest rent first' : ' | Lowest rent first') : '' ?>
+        </p>
 
         <?php
         foreach ($properties as $property) {
@@ -202,6 +245,7 @@ $interested_users_properties = mysqli_fetch_all($result_3, MYSQLI_ASSOC);
         <?php
         }
         ?>
+        </div>
     </div>
 
     <div class="modal fade" id="filter-modal" tabindex="-1" role="dialog" aria-labelledby="filter-heading" aria-hidden="true">
@@ -218,11 +262,17 @@ $interested_users_properties = mysqli_fetch_all($result_3, MYSQLI_ASSOC);
                     <h5>Gender</h5>
                     <hr />
                     <div>
-                        <?php $link = "property_list.php?city=$city_name&sort=$sort&gender="; ?>
-<a class="btn btn-outline-dark" href="<?= $link ?>">No Filter</a>
-<a class="btn btn-outline-dark" href="<?= $link ?>unisex"><i class="fas fa-venus-mars"></i>Unisex</a>
-<a class="btn btn-outline-dark" href="<?= $link ?>male"><i class="fas fa-mars"></i>Male</a>
-<a class="btn btn-outline-dark" href="<?= $link ?>female"><i class="fas fa-venus"></i>Female</a>
+                        <?php foreach (['' => 'No Filter', 'unisex' => 'Unisex', 'male' => 'Male', 'female' => 'Female'] as $value => $label) { ?>
+                            <a class="filter-link btn btn-outline-dark" data-dismiss="modal" data-key="gender" data-value="<?= $value ?>" href="<?= filter_link(['gender' => $value]) ?>"><?= $label ?></a>
+                        <?php } ?>
+                    </div>
+
+                    <h5 class="mt-4">Budget (max rent per month)</h5>
+                    <hr />
+                    <div>
+                        <?php foreach ([0 => 'Any', 8000 => 'Up to ₹8,000', 10000 => 'Up to ₹10,000', 12000 => 'Up to ₹12,000', 15000 => 'Up to ₹15,000'] as $value => $label) { ?>
+                            <a class="filter-link btn btn-outline-dark mb-2" data-dismiss="modal" data-key="budget" data-value="<?= $value ?: '' ?>" href="<?= filter_link(['budget' => $value ?: '']) ?>"><?= $label ?></a>
+                        <?php } ?>
                     </div>
                 </div>
 
