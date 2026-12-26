@@ -103,7 +103,7 @@ CREATE TABLE `properties` (
 INSERT INTO `properties` (`id`, `city_id`, `name`, `address`, `description`, `gender`, `rent`, `rating_clean`, `rating_food`, `rating_safety`) VALUES
 (1, 1, 'Sample PG Delhi', 'Sample address, Delhi', 'Demo PG listing.', 'male', 8000, 4.2, 3.9, 4.5),
 (2, 2, 'Sample PG Mumbai', 'Sample address, Mumbai', 'Demo PG listing.', 'female', 10000, 4, 4.1, 4.6),
-(3, 3, 'Sample PG Bengaluru', 'Sample address, Bengaluru', 'Demo PG listing.', 'unisex', 9000, 4.3, 4, 4.2),
+(3, 3, 'Sample PG Bangalore', 'Sample address, Bangalore', 'Demo PG listing.', 'unisex', 9000, 4.3, 4, 4.2),
 (4, 4, 'Sample PG Hyderabad', 'Sample address, Hyderabad', 'Demo PG listing.', 'male', 7500, 3.8, 4.2, 4),
 (5, 1, 'Sample PG 2', 'Delhi', 'Demo PG', 'female', 6000, 4, 4, 4),
 (6, 2, 'Sample PG 2 Mumbai', 'Mumbai', 'Demo PG', 'male', 7000, 4, 4, 4),

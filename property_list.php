@@ -4,7 +4,7 @@ require "includes/database_connect.php";
 
 $user_id = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : NULL;
 $city_name = isset($_GET["city"]) ? $_GET["city"] : '';
-if ($city_name == 'Bengalore') {
+if ($city_name == 'Bangalore') {
     $city_name = 'Bangalore';
 }
 
